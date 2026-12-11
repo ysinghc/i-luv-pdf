@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Folio — AI PDF Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=3">
+</head>
+<body>
+  <a href="#workbench-main" class="skip-link">Skip to workbench</a>
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="2" width="14" height="19" rx="2" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M7 7h6M7 11h6M7 15h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M17 6l4 2v12a2 2 0 0 1-2 2H8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1 class="brand-title">Folio</h1>
+      </div>
+      <div class="doc-pill" id="doc-status-pill" aria-live="polite">
+        <span class="doc-pill-name" id="doc-pill-name">No document loaded</span>
+        <span class="doc-pill-meta mono" id="doc-pill-meta"></span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="model-chip" id="model-chip" title="Hosted model status">
+        <span class="status-dot" id="model-dot" aria-hidden="true"></span>
+        <span class="mono" id="model-name-label">qwen3.5-2b</span>
+      </div>
+
+      <button type="button" class="btn btn-secondary" id="btn-upload-pdf">
+        Upload PDF
+      </button>
+      <button type="button" class="btn btn-secondary" id="btn-upload-images">
+        Add images
+      </button>
+      <a class="btn btn-primary is-hidden" id="btn-download-pdf" href="#" download>
+        Download PDF
+      </a>
+    </div>
+  </header>
+
+  <input type="file" id="input-pdf" accept="application/pdf,.pdf" class="visually-hidden" aria-label="Upload a PDF file">
+  <input type="file" id="input-images" accept="image/png,image/jpeg,.png,.jpg,.jpeg" multiple class="visually-hidden" aria-label="Upload PNG or JPEG images">
+
+  <main id="workbench-main" class="workbench" tabindex="-1">
+    <!-- Left column: Live Document Proof & Image Outputs -->
+    <section class="stage-pane" aria-labelledby="stage-heading">
+      <div class="pane-header">
+        <div class="tab-group" role="tablist" aria-label="Document workspace views">
+          <button type="button" role="tab" id="tab-pages" aria-selected="true" aria-controls="panel-pages" class="tab-btn">
+            Document pages <span class="count-badge mono" id="badge-page-count">0</span>
+          </button>
+          <button type="button" role="tab" id="tab-outputs" aria-selected="false" aria-controls="panel-outputs" class="tab-btn">
+            Images &amp; exports <span class="count-badge mono" id="badge-image-count">0</span>
+          </button>
+        </div>
+
+        <div class="stage-summary mono" id="stage-savings-badge" hidden></div>
+      </div>
+
+      <h2 id="stage-heading" class="visually-hidden">Document preview and outputs</h2>
+
+      <!-- Dropzone / Empty state -->
+      <div class="drop-surface" id="drop-surface">
+        <div id="panel-pages" role="tabpanel" aria-labelledby="tab-pages" class="stage-panel">
+          <div id="empty-stage" class="empty-stage">
+            <div class="empty-card">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="empty-icon">
+                <path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7l-5-5Z" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M14 2v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <h3>Drop a PDF or images to start</h3>
+              <p>Upload one PDF to remove pages, compress by quality/size tradeoff, or export PNG/JPEG pages — or drop images to assemble a PDF.</p>
+              <div class="empty-actions">
+                <button type="button" class="btn btn-primary" id="btn-empty-pdf">Choose PDF</button>
+                <button type="button" class="btn btn-secondary" id="btn-empty-images">Choose images</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="pages-grid" class="pages-grid" hidden></div>
+        </div>
+
+        <div id="panel-outputs" role="tabpanel" aria-labelledby="tab-outputs" class="stage-panel" hidden>
+          <div id="outputs-empty" class="empty-stage">
+            <div class="empty-card">
+              <h3>No images yet</h3>
+              <p>Ask the AI to convert PDF pages to PNG or JPEG, or add images directly to combine them into a PDF.</p>
+              <div class="empty-actions">
+                <button type="button" class="btn btn-secondary" id="btn-outputs-add-images">Add PNG / JPEG images</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="outputs-content" class="outputs-content" hidden>
+            <div id="zip-bar" class="zip-bar" hidden></div>
+            <div id="generated-section" class="image-section" hidden>
+              <h3 class="section-subtitle">Exported from PDF</h3>
+              <div id="generated-grid" class="images-grid"></div>
+            </div>
+            <div id="uploaded-section" class="image-section" hidden>
+              <h3 class="section-subtitle">Uploaded images</h3>
+              <div id="uploaded-grid" class="images-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right column: AI Agent Console + Proposed Actions + Reversible Audit Trail -->
+    <aside class="console-pane" aria-labelledby="console-heading">
+      <div class="pane-header console-header">
+        <h2 id="console-heading" class="pane-title">AI operator</h2>
+        <div class="console-header-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-open-guide">
+            Prompt guide
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-all" disabled>
+            Reset all
+          </button>
+        </div>
+      </div>
+
+      <div class="console-scroll" id="console-scroll">
+        <!-- Quick prompt chips -->
+        <section class="prompt-suggestions" aria-label="Example prompts">
+          <p class="suggestions-label">Try describing a task</p>
+          <div class="chips-row" id="example-chips">
+            <button type="button" class="chip-btn" data-prompt="I just want the last page of the document as the pdf">
+              Keep only last page
+            </button>
+            <button type="button" class="chip-btn" data-prompt="Remove page 2 and compress with balanced quality">
+              Remove page 2 &amp; compress
+            </button>
+            <button type="button" class="chip-btn" data-prompt="Compress this PDF to smallest size (extreme compression)">
+              Extreme compress
+            </button>
+            <button type="button" class="chip-btn" data-prompt="Convert all pages to PNG images at 150 DPI">
+              Export pages as PNG
+            </button>
+          </div>
+        </section>
+
+        <!-- Progress indicator during model planning / execution -->
+        <div class="status-banner" id="agent-busy-banner" hidden>
+          <div class="status-banner-row">
+            <span id="agent-busy-text">Planning actions with qwen3.5-2b…</span>
+            <span class="mono" id="agent-elapsed"></span>
+          </div>
+          <progress id="agent-progress" aria-label="AI agent progress"></progress>
+        </div>
+
+        <!-- Conversation & Assistant message -->
+        <div class="message-feed" id="message-feed" aria-live="polite"></div>
+
+        <!-- Pending Action Plan Card (shown before execution when review mode is on) -->
+        <section class="plan-card" id="plan-card" aria-labelledby="plan-heading" hidden>
+          <div class="plan-header">
+            <div>
+              <h3 id="plan-heading" class="plan-title">Proposed actions</h3>
+              <p class="plan-subtitle" id="plan-subtitle">Review the steps before applying them to your document.</p>
+            </div>
+          </div>
+          <ol class="plan-list" id="plan-list"></ol>
+          <div class="plan-footer">
+            <button type="button" class="btn btn-primary" id="btn-apply-plan">
+              Apply selected actions
+            </button>
+            <button type="button" class="btn btn-ghost" id="btn-cancel-plan">
+              Dismiss
+            </button>
+          </div>
+        </section>
+
+        <!-- Audit Trail (Reversible Revision Ledger) -->
+        <section class="audit-section" aria-labelledby="audit-heading">
+          <div class="audit-header">
+            <h3 id="audit-heading" class="section-subtitle">Audit trail</h3>
+            <span class="mono audit-count" id="audit-count">0 changes</span>
+          </div>
+          <ol class="audit-list" id="audit-list"></ol>
+        </section>
+      </div>
+
+      <!-- Prompt composer -->
+      <form class="composer" id="prompt-form">
+        <label for="prompt-input" class="visually-hidden">Describe what you want to do to your PDF</label>
+        <textarea
+          id="prompt-input"
+          rows="2"
+          placeholder="Describe what to do (e.g., “Remove pages 2 and 4, compress for email, and export page 1 as PNG”)…"
+        ></textarea>
+        <div class="composer-bar">
+          <label class="toggle-label">
+            <input type="checkbox" id="toggle-auto-apply">
+            <span>Auto-apply without previewing plan</span>
+          </label>
+          <button type="submit" class="btn btn-primary" id="btn-send-prompt">
+            Plan actions
+          </button>
+        </div>
+      </form>
+    </aside>
+  </main>
+
+  <div id="live-announcer" class="visually-hidden" role="status" aria-live="polite"></div>
+
+  <!-- Native modal dialog for enlarged page/image preview -->
+  <dialog id="preview-dialog" aria-labelledby="preview-dialog-title" closedby="any">
+    <div class="dialog-head">
+      <h1 id="preview-dialog-title" class="dialog-title">Page preview</h1>
+      <form method="dialog">
+        <button type="submit" class="btn btn-ghost btn-sm">Close</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <img id="preview-dialog-img" src="" alt="Enlarged document preview">
+      <p id="preview-dialog-caption" class="dialog-caption"></p>
+    </div>
+  </dialog>
+
+  <!-- Native modal dialog for Reset All confirmation -->
+  <dialog id="reset-dialog" aria-labelledby="reset-dialog-title">
+    <h1 id="reset-dialog-title" class="dialog-title">Revert all changes?</h1>
+    <p class="dialog-desc">This restores your original uploaded PDF and marks all audit trail steps as reverted. You can still re-apply any step individually later.</p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+      <button type="submit" value="confirm" class="btn btn-danger">Revert all changes</button>
+    </form>
+  </dialog>
+
+  <!-- Native modal dialog for Prompt Guide -->
+  <dialog id="guide-dialog" aria-labelledby="guide-dialog-title" closedby="any">
+    <div class="dialog-head">
+      <h1 id="guide-dialog-title" class="dialog-title">Prompt guide &amp; supported tools</h1>
+      <form method="dialog">
+        <button type="submit" class="btn btn-ghost btn-sm">Close</button>
+      </form>
+    </div>
+    <div class="guide-body">
+      <p class="dialog-desc">Describe what you want in plain English. Folio previews the planned actions first (unless Auto-apply is checked), then logs every step in the Audit trail so you can revert any individual change.</p>
+      <dl class="guide-list">
+        <dt>Keep / extract specific pages</dt>
+        <dd>“I just want the last page as a PDF”, “Keep only pages 1 and 3-5”</dd>
+        <dt>Remove / delete pages</dt>
+        <dd>“Remove page 2”, “Delete pages 4 to 6”</dd>
+        <dt>Compress PDF (quality vs. size tradeoff)</dt>
+        <dd>“Extreme compression for smallest size”, “Balanced compression”, “High quality compression (200 DPI)”</dd>
+        <dt>PDF to images (PNG or JPEG)</dt>
+        <dd>“Export all pages as PNG at 150 DPI”, “Convert pages 1-2 to JPEG”</dd>
+        <dt>Images to PDF (vice versa)</dt>
+        <dd>“Combine uploaded images into an A4 PDF”, “Turn exported images back into a Letter PDF”</dd>
+      </dl>
+    </div>
+  </dialog>
+
+  <script type="module" src="/static/app.js?v=3"></script>
+</body>
+</html>
